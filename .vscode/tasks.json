@@ -1,0 +1,49 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build Linux x64",
+            "type": "process",
+            "command": "go",
+            "args": ["build", "-o", "bin${pathSeparator}rclone-alist", "rclone.go"],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {"GOOS": "linux", "GOARCH": "amd64", "CGO_ENABLED": "0"}
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Windows x64",
+            "type": "process",
+            "command": "go",
+            "args": ["build", "-o", "bin${pathSeparator}rclone-alist.exe", "rclone.go"],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {"GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0"}
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Linux x86",
+            "type": "process",
+            "command": "go",
+            "args": ["build", "-o", "bin${pathSeparator}rclone-alist_x86", "rclone.go"],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {"GOOS": "linux", "GOARCH": "386", "CGO_ENABLED": "0"}
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Windows x86",
+            "type": "process",
+            "command": "go",
+            "args": ["build", "-o", "bin${pathSeparator}rclone-alist_x86.exe", "rclone.go"],
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {"GOOS": "windows", "GOARCH": "386", "CGO_ENABLED": "0"}
+            },
+            "problemMatcher": []
+        }
+    ]
+}

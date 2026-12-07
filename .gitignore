@@ -9,7 +9,13 @@ build
 rclone.iml
 .idea
 .history
-.vscode
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+bin/rclone-alist
+bin/rclone-alist_x86
+bin/rclone-alist.exe
+bin/rclone-alist_x86.exe
 *.test
 *.iml
 fuzz-build.zip

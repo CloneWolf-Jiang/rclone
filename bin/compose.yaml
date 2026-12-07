@@ -1,0 +1,117 @@
+services:
+  alist:
+    image: xhofe/alist:latest
+    container_name: alist
+    restart: always
+    ports:
+      - "5244:5244"
+    volumes:
+      - /volume2/docker/opt/Alist/data:/opt/alist/data
+      - /volume2/docker/opt/Alist/cert:/opt/alist/cert:ro
+      - /volume2/docker/opt/Alist/cache:/opt/alist/cache
+    environment:
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "-T", "5", "https://nas.espiot.top:5244/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  rclone:
+    image: rclone-alist:latest
+    container_name: rclone
+    restart: unless-stopped
+    depends_on:
+      alist:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/opt/rclone/start.sh"]
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - /volume1/docker/stack-watch/start.sh:/opt/rclone/start.sh:ro
+      - /volume2/docker/opt/rclone/config:/config/rclone
+      - /volume2/rclone-cache:/cache
+      - type: bind
+        source: /volume2/Alist
+        target: /Alist
+        bind:
+          propagation: rshared
+    environment:
+      TZ: Asia/Shanghai
+      MOUNT_DIR: /Alist
+      MOUNT_DIR_ALLOW_BIND: "1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          awk '$$5 == "/Alist" { for (i = 6; i <= NF && $$i != "-"; i++) {}
+          if ($$(i + 1) == "fuse.rclone") found = 1 }
+          END { exit !found }' /proc/self/mountinfo &&
+          test -d /Alist/video/Music &&
+          test -d /Alist/video/Movies &&
+          test -d /Alist/video/TV
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    depends_on:
+      rclone:
+        condition: service_healthy
+    network_mode: host
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - type: bind
+        source: /volume2/Alist/video/Music
+        target: /Alist/Music
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume2/Alist/video/Movies
+        target: /Alist/Movies
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume2/Alist/video/TV
+        target: /Alist/TV
+        bind:
+          create_host_path: false
+      - /volume2/docker/opt/jellyfin/config:/config
+      - /volume2/docker/opt/jellyfin/cache:/cache
+      - /volume2/docker/opt/jellyfin/Cert:/root/Cert:ro
+      - /volume1/video/TV:/video/TV
+      - /volume1/video/Movies:/video/Movies
+      - /volume1/video/AV:/video/AV
+      - /volume1/video/Game_Video:/video/Game_Video
+      - /volume1/video/Captures:/video/Captures
+      - /volume1/video/GF:/video/GF
+      - /volume1/music:/music
+      - /volume2/docker/opt/jellyfin/fonts:/root/fonts:ro
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "937"
+
+  restart-watcher:
+    image: docker:27-cli
+    container_name: restart-watcher
+    restart: unless-stopped
+    depends_on:
+      jellyfin:
+        condition: service_started
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /volume1/docker/stack-watch/restart-chain.sh:/restart-chain.sh:ro
+      - /volume1/docker/stack-watch/state:/state
+    entrypoint: ["/bin/sh", "/restart-chain.sh"]
