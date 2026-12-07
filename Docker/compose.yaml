@@ -1,0 +1,120 @@
+services:
+  alist:
+    image: xhofe/alist:latest
+    container_name: alist
+    restart: always
+    ports:
+      - "5244:5244"
+    volumes:
+      - /volume2/docker/opt/Alist/data:/opt/alist/data
+      - /volume2/docker/opt/Alist/cert:/opt/alist/cert:ro
+      - /volume2/docker/opt/Alist/cache:/opt/alist/cache
+    environment:
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "-T", "5", "https://nas.espiot.top:5244/"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  rclone:
+    image: rclone-alist:latest
+    container_name: rclone
+    restart: unless-stopped
+    depends_on:
+      alist:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/opt/rclone/start.sh"]
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - /volume2/docker/opt/rclone/start.sh:/opt/rclone/start.sh:ro
+      - /volume2/docker/opt/rclone/config:/config/rclone
+      - /volume2/rclone-cache:/cache
+      - type: bind
+        source: "${ALIST_HOST_DIR:?Set ALIST_HOST_DIR in the project .env}"
+        target: "${MOUNT_DIR:?Set MOUNT_DIR in the project .env}"
+        bind:
+          propagation: rshared
+    environment:
+      TZ: Asia/Shanghai
+      MOUNT_DIR: "${MOUNT_DIR:?Set MOUNT_DIR in the project .env}"
+      MOUNT_DIR_ALLOW_BIND: "1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          awk '
+          BEGIN {
+            path = ENVIRON["MOUNT_DIR"];
+            for (i = 1; i <= length(path); i++) {
+              c = substr(path, i, 1);
+              if (c == "\\") encoded = encoded "\\134";
+              else if (c == " ") encoded = encoded "\\040";
+              else if (c == "\t") encoded = encoded "\\011";
+              else if (c == "\n") encoded = encoded "\\012";
+              else encoded = encoded c;
+            }
+          }
+          $$5 == encoded {
+            for (i = 6; i <= NF && $$i != "-"; i++) {}
+            if ($$(i + 1) == "fuse.rclone") found = 1;
+          }
+          END { exit !found }' /proc/self/mountinfo &&
+          test -d "$${MOUNT_DIR}/video/Music" &&
+          test -d "$${MOUNT_DIR}/video/Movies" &&
+          test -d "$${MOUNT_DIR}/video/TV"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    depends_on:
+      rclone:
+        condition: service_healthy
+    network_mode: host
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - "${ALIST_HOST_DIR:?Set ALIST_HOST_DIR in the project .env}/video/Music/Alist/Music"
+      - "${ALIST_HOST_DIR:?Set ALIST_HOST_DIR in the project .env}/video/Movies:/Alist/Movies"
+      - "${ALIST_HOST_DIR:?Set ALIST_HOST_DIR in the project .env}/video/TV:/Alist/TV"
+        
+      - /volume2/docker/opt/jellyfin/config:/config
+      - /volume2/docker/opt/jellyfin/cache:/cache
+      - /volume2/docker/opt/jellyfin/Cert:/root/Cert:ro
+      - /volume1/video/TV:/video/TV
+      - /volume1/video/Movies:/video/Movies
+      - /volume1/video/AV:/video/AV
+      - /volume1/video/Game_Video:/video/Game_Video
+      - /volume1/video/Captures:/video/Captures
+      - /volume1/video/GF:/video/GF
+      - /volume1/music:/music
+      - /volume2/docker/opt/jellyfin/fonts:/root/fonts:ro
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "937"
+
+  restart-watcher:
+    image: docker:27-cli
+    container_name: restart-watcher
+    restart: unless-stopped
+    depends_on:
+      jellyfin:
+        condition: service_started
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /volume2/docker/opt/restart-watcher/restart-chain.sh:/restart-chain.sh:ro
+      - /volume2/docker/opt/restart-watcher/state:/state
+    entrypoint: ["/bin/sh", "/restart-chain.sh"]
