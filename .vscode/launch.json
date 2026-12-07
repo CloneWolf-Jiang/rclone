@@ -1,0 +1,33 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Build Linux x64",
+            "type": "node-terminal",
+            "request": "launch",
+            "preLaunchTask": "Build Linux x64",
+            "command": "exit"
+        },
+        {
+            "name": "Build Windows x64",
+            "type": "node-terminal",
+            "request": "launch",
+            "preLaunchTask": "Build Windows x64",
+            "command": "exit"
+        },
+        {
+            "name": "Build Linux x86",
+            "type": "node-terminal",
+            "request": "launch",
+            "preLaunchTask": "Build Linux x86",
+            "command": "exit"
+        },
+        {
+            "name": "Build Windows x86",
+            "type": "node-terminal",
+            "request": "launch",
+            "preLaunchTask": "Build Windows x86",
+            "command": "exit"
+        }
+    ]
+}
